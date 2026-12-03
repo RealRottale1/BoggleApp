@@ -53,16 +53,23 @@ WORKSPACE="$(cd ios && ls -d *.xcworkspace | head -1)"
 SCHEME="${WORKSPACE%.xcworkspace}"
 [ -n "$WORKSPACE" ] || { echo "No Xcode workspace found in ios/" >&2; exit 1; }
 
+# Build output goes outside ~/Documents: iCloud Drive tags files there with
+# Finder/File Provider attributes, which code signing rejects ("resource fork,
+# Finder information, or similar detritus not allowed").
+BUILD_DIR="$HOME/Library/Developer/Xcode/DerivedData/BoggleSolver-install"
+
 echo "==> Building Release (several minutes)..."
 (cd ios && xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" \
-  -configuration Release -destination "id=$DEVICE" -derivedDataPath build \
+  -configuration Release -destination "id=$DEVICE" -derivedDataPath "$BUILD_DIR" \
   -allowProvisioningUpdates -allowProvisioningDeviceRegistration build) \
   >/tmp/bigboggle-build.log 2>&1 \
-  || { grep -E 'error:' /tmp/bigboggle-build.log | sort -u | head -20 >&2
+  || { grep -E 'error:|detritus|failed' /tmp/bigboggle-build.log | sort -u | head -20 >&2
        echo "Build failed; full log: /tmp/bigboggle-build.log" >&2; exit 1; }
 
+APP="$BUILD_DIR/Build/Products/Release-iphoneos/$SCHEME.app"
+[ -d "$APP" ] || { echo "Build finished but $APP is missing; see /tmp/bigboggle-build.log" >&2; exit 1; }
+
 echo "==> Installing on the iPhone..."
-xcrun devicectl device install app --device "$DEVICE" \
-  "ios/build/Build/Products/Release-iphoneos/$SCHEME.app" >/dev/null
+xcrun devicectl device install app --device "$DEVICE" "$APP" >/dev/null
 
 echo "==> Done. Open Boggle Solver on your phone (unlock it first)."

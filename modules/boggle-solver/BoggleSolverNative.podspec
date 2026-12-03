@@ -1,5 +1,5 @@
 Pod::Spec.new do |s|
-  s.name           = 'BoggleSolver'
+  s.name           = 'BoggleSolverNative'
   s.version        = '0.1.0'
   s.summary        = 'Big Boggle 5x5 solver (C++ core + Expo module)'
   s.description    = 'Native C++ Big Boggle solver exposed to JS via an Expo module.'

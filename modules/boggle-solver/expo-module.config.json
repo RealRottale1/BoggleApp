@@ -2,6 +2,6 @@
   "platforms": ["apple"],
   "apple": {
     "modules": ["BoggleSolverModule"],
-    "podspecPath": "BoggleSolver.podspec"
+    "podspecPath": "BoggleSolverNative.podspec"
   }
 }
