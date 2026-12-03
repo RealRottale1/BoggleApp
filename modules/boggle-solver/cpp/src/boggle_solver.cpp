@@ -277,6 +277,7 @@ SolveResult solve(const std::string& board, const std::string& dictPath) {
   }
   std::fclose(f);
   result.stats.loadMs = msSince(loadStart);
+  result.stats.dictionaryBytes = data.size();
   if (data.empty()) {
     result.error = "Dictionary is empty or unreadable: " + dictPath;
     return result;

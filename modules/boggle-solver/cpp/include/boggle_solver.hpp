@@ -17,6 +17,7 @@ struct SolveStats {
   double loadMs = 0;        // reading the dictionary file
   double buildMs = 0;       // filtering the dictionary + building the trie
   double dfsMs = 0;         // board search + sorting the results
+  size_t dictionaryBytes = 0;  // size of the word list read into memory
   size_t wordsInTrie = 0;   // dictionary words that survived filtering
   size_t trieNodes = 0;
   size_t trieBytes = 0;     // bytes allocated for the trie arena
