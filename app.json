@@ -25,6 +25,14 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Big Boggle uses the camera to photograph your Boggle board.",
+          "photosPermission": false,
+          "microphonePermission": false
+        }
+      ],
       "./plugins/withBoggleWords"
     ]
   }

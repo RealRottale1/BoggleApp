@@ -1,71 +1,80 @@
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useState } from 'react';
-import { Button, FlatList, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import BoggleSolver from './modules/boggle-solver/src/BoggleSolverModule';
-import type { SolveResult } from './modules/boggle-solver/src/BoggleSolver.types';
+import { emptyTiles, tilesToBoardString } from './src/board';
+import { EditBoardScreen } from './src/screens/EditBoardScreen';
+import { HomeScreen } from './src/screens/HomeScreen';
+import { PreviewScreen } from './src/screens/PreviewScreen';
+import { ResultsScreen } from './src/screens/ResultsScreen';
+import type { DetectResult } from './src/vision/detectBoard';
 
-// M2: hardcoded board to prove the JS -> native C++ bridge on the device.
-const TEST_BOARD = 's e r s p a l t e i n r e s t d a qu o n e t h i s';
+// Simple screen switch (no navigation library): the flow is a straight line,
+// Home -> Preview -> Edit -> Results -> Home. All state lives in `screen`, so
+// returning Home clears everything.
+type Screen =
+  | { name: 'home' }
+  | { name: 'preview'; photoUri: string }
+  | { name: 'edit'; tiles: string[]; detected: boolean; detail?: string }
+  | { name: 'results'; words: string[] };
 
 export default function App() {
-  const [result, setResult] = useState<SolveResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [screen, setScreen] = useState<Screen>({ name: 'home' });
+  const goHome = () => setScreen({ name: 'home' });
 
-  const runSolve = useCallback(async () => {
-    setBusy(true);
-    setError(null);
+  const onDetected = (result: DetectResult) =>
+    setScreen(
+      result.ok
+        ? { name: 'edit', tiles: result.tiles, detected: true }
+        : { name: 'edit', tiles: emptyTiles(), detected: false, detail: result.reason },
+    );
+
+  const onSolve = async (tiles: string[]): Promise<string | null> => {
     try {
-      setResult(await BoggleSolver.solve(TEST_BOARD));
+      const result = await BoggleSolver.solve(tilesToBoardString(tiles));
+      setScreen({ name: 'results', words: result.words });
+      return null;
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
+      return `Solver error: ${e instanceof Error ? e.message : String(e)}`;
     }
-  }, []);
+  };
 
-  const s = result?.stats;
+  let content;
+  switch (screen.name) {
+    case 'home':
+      content = <HomeScreen onPhoto={(uri) => setScreen({ name: 'preview', photoUri: uri })} />;
+      break;
+    case 'preview':
+      content = (
+        <PreviewScreen
+          key={screen.photoUri}
+          photoUri={screen.photoUri}
+          onRetake={(uri) => setScreen({ name: 'preview', photoUri: uri })}
+          onDetected={onDetected}
+        />
+      );
+      break;
+    case 'edit':
+      content = (
+        <EditBoardScreen
+          initialTiles={screen.tiles}
+          detected={screen.detected}
+          detail={screen.detail}
+          onSolve={onSolve}
+          onRetake={goHome}
+        />
+      );
+      break;
+    case 'results':
+      content = <ResultsScreen words={screen.words} onScanAnother={goHome} />;
+      break;
+  }
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Solver bridge test</Text>
-      <Text style={styles.mono}>{TEST_BOARD}</Text>
-      <Button title={busy ? 'Solving…' : result ? 'Solve again' : 'Solve'} onPress={runSolve} disabled={busy} />
-      {error && <Text style={styles.error}>Error: {error}</Text>}
-      {s && result && (
-        <View style={styles.stats}>
-          <Text style={styles.count}>{result.words.length} words</Text>
-          <Text>
-            Time: {s.totalMs.toFixed(1)} ms (load {s.loadMs.toFixed(1)}, filter+trie{' '}
-            {s.buildMs.toFixed(1)}, search {s.dfsMs.toFixed(1)})
-          </Text>
-          <Text>
-            Trie: {s.trieNodes} nodes, {(s.trieBytes / 1048576).toFixed(2)} MB · word list{' '}
-            {(s.dictionaryBytes / 1048576).toFixed(2)} MB
-          </Text>
-          <Text>
-            App memory: {s.appFootprintBeforeMB.toFixed(1)} → {s.appFootprintAfterMB.toFixed(1)} MB
-          </Text>
-        </View>
-      )}
-      <FlatList
-        style={styles.list}
-        data={result?.words ?? []}
-        keyExtractor={(w) => w}
-        renderItem={({ item }) => <Text style={styles.word}>{item}</Text>}
-      />
-      <StatusBar style="auto" />
-    </View>
+    <SafeAreaProvider>
+      <StatusBar style={screen.name === 'preview' ? 'light' : 'dark'} />
+      {content}
+    </SafeAreaProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff', paddingHorizontal: 16, paddingTop: 60 },
-  title: { fontSize: 24, fontWeight: '600', marginTop: 8 },
-  mono: { fontFamily: 'Menlo', marginVertical: 8 },
-  error: { color: '#b00020', marginTop: 8 },
-  stats: { marginTop: 8, gap: 2 },
-  count: { fontSize: 18, fontWeight: '600' },
-  list: { marginTop: 8 },
-  word: { fontSize: 16, paddingVertical: 2 },
-});
