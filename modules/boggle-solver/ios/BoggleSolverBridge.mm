@@ -41,9 +41,17 @@ static double appFootprintMB() {
                                             encoding:NSASCIIStringEncoding]];
   }
 
+  NSMutableArray<NSArray<NSNumber *> *> *paths = [NSMutableArray arrayWithCapacity:r.paths.size()];
+  for (const auto &path : r.paths) {
+    NSMutableArray<NSNumber *> *tiles = [NSMutableArray arrayWithCapacity:path.size()];
+    for (unsigned char t : path) [tiles addObject:@(t)];
+    [paths addObject:tiles];
+  }
+
   const boggle::SolveStats &s = r.stats;
   return @{
     @"words" : words,
+    @"paths" : paths,
     @"stats" : @{
       @"loadMs" : @(s.loadMs),
       @"buildMs" : @(s.buildMs),

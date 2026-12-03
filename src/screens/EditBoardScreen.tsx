@@ -11,16 +11,25 @@ import {
 } from '../board';
 import { AppButton } from '../components/AppButton';
 
+/** detected: prefilled from the photo; failed: detection failed (empty grid); editing: re-editing a solved board. */
+export type EditMode = 'detected' | 'failed' | 'editing';
+
+const MESSAGES: Record<EditMode, string> = {
+  detected: 'Check the board and fix any mistakes.',
+  failed: "Couldn't detect a valid board. Enter it manually.",
+  editing: 'Change any tiles, then tap Solve.',
+};
+
 type Props = {
   initialTiles: string[];
-  detected: boolean;
+  mode: EditMode;
   detail?: string;
   /** Returns an error message, or null on success. */
   onSolve: (tiles: string[]) => Promise<string | null>;
   onRetake: () => void;
 };
 
-export function EditBoardScreen({ initialTiles, detected, detail, onSolve, onRetake }: Props) {
+export function EditBoardScreen({ initialTiles, mode, detail, onSolve, onRetake }: Props) {
   const [tiles, setTiles] = useState(initialTiles);
   const [solving, setSolving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,12 +64,8 @@ export function EditBoardScreen({ initialTiles, detected, detail, onSolve, onRet
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag">
-        <Text style={[styles.message, !detected && styles.warning]}>
-          {detected
-            ? 'Check the board and fix any mistakes.'
-            : "Couldn't detect a valid board. Enter it manually."}
-        </Text>
-        {!detected && detail ? <Text style={styles.detail}>{detail}</Text> : null}
+        <Text style={[styles.message, mode === 'failed' && styles.warning]}>{MESSAGES[mode]}</Text>
+        {mode === 'failed' && detail ? <Text style={styles.detail}>{detail}</Text> : null}
 
         <View style={styles.grid}>
           {rows.map((row, r) => (

@@ -211,3 +211,4 @@ Settled since the spec was written:
 - **Word list:** provided as `assets/boggleWords.txt` (370,105 lines) and committed to git. Wherever this spec says `words.txt`, it means this file.
 - **Bundle ID:** `com.realrottale1.bigboggle`, signed with the free Personal Team.
 - **M0:** done on 2026-12-03. The Hello world dev build runs on the iPhone.
+- **Added after M4 at the owner's request (2026-12-03):** highlighting a word's path on the board (previously out of scope), an Edit board button on the results screen that re-opens the grid prefilled for re-solving, and a Copy button on each word. The solver now returns each word's tile path. The vision image is sent at 2576 px (high-resolution tier) with effort `medium`, both approved instead of the 1568 px in section 4. Navigation is a simple screen switch, with no Expo Router.

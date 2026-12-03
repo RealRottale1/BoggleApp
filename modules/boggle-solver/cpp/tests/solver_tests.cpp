@@ -58,6 +58,28 @@ static void testMultiLetterTile() {
   CHECK(!has(r, "toot"));
 }
 
+static void testPathsReturned() {
+  // Path = tile indices in spelling order; "th" is one tile, so 4 tiles.
+  auto r = run(board({{0, "t"}, {1, "o"}, {2, "o"}, {3, "th"}}), "tooth\nzzzz\n");
+  CHECK(r.ok);
+  CHECK(r.paths.size() == r.words.size());
+  CHECK(r.words == Words({"tooth", "zzzz"}));
+  CHECK(r.paths[0] == std::vector<unsigned char>({0, 1, 2, 3}));
+  // Every path: distinct tiles, consecutive tiles adjacent.
+  for (const auto& p : r.paths) {
+    for (size_t i = 1; i < p.size(); ++i) {
+      int dr = p[i] / 5 - p[i - 1] / 5, dc = p[i] % 5 - p[i - 1] % 5;
+      CHECK(dr >= -1 && dr <= 1 && dc >= -1 && dc <= 1 && (dr || dc));
+    }
+    std::vector<unsigned char> sorted(p);
+    std::sort(sorted.begin(), sorted.end());
+    CHECK(std::adjacent_find(sorted.begin(), sorted.end()) == sorted.end());
+  }
+  // A diagonal path.
+  auto d = run(board({{0, "a"}, {6, "b"}, {12, "c"}, {18, "d"}}), "abcd\n");
+  CHECK(d.paths.size() == 1 && d.paths[0] == std::vector<unsigned char>({0, 6, 12, 18}));
+}
+
 static void testQuTile() {
   auto r = run(board({{0, "qu"}, {1, "i"}, {2, "t"}, {3, "e"}}), "quite\nqite\n");
   CHECK(r.ok);
@@ -150,6 +172,7 @@ static void testMissingDictionaryFile() {
 int main() {
   testNoTileReuse();
   testMultiLetterTile();
+  testPathsReturned();
   testQuTile();
   testShortWordsExcluded();
   testLengthCountsLettersNotTiles();

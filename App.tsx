@@ -4,7 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import BoggleSolver from './modules/boggle-solver/src/BoggleSolverModule';
 import { emptyTiles, tilesToBoardString } from './src/board';
-import { EditBoardScreen } from './src/screens/EditBoardScreen';
+import { type EditMode, EditBoardScreen } from './src/screens/EditBoardScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { PreviewScreen } from './src/screens/PreviewScreen';
 import { ResultsScreen } from './src/screens/ResultsScreen';
@@ -16,8 +16,8 @@ import type { DetectResult } from './src/vision/detectBoard';
 type Screen =
   | { name: 'home' }
   | { name: 'preview'; photoUri: string }
-  | { name: 'edit'; tiles: string[]; detected: boolean; detail?: string }
-  | { name: 'results'; words: string[] };
+  | { name: 'edit'; tiles: string[]; mode: EditMode; detail?: string }
+  | { name: 'results'; tiles: string[]; words: string[]; paths: number[][] };
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'home' });
@@ -26,14 +26,14 @@ export default function App() {
   const onDetected = (result: DetectResult) =>
     setScreen(
       result.ok
-        ? { name: 'edit', tiles: result.tiles, detected: true }
-        : { name: 'edit', tiles: emptyTiles(), detected: false, detail: result.reason },
+        ? { name: 'edit', tiles: result.tiles, mode: 'detected' }
+        : { name: 'edit', tiles: emptyTiles(), mode: 'failed', detail: result.reason },
     );
 
   const onSolve = async (tiles: string[]): Promise<string | null> => {
     try {
       const result = await BoggleSolver.solve(tilesToBoardString(tiles));
-      setScreen({ name: 'results', words: result.words });
+      setScreen({ name: 'results', tiles, words: result.words, paths: result.paths });
       return null;
     } catch (e) {
       return `Solver error: ${e instanceof Error ? e.message : String(e)}`;
@@ -59,7 +59,7 @@ export default function App() {
       content = (
         <EditBoardScreen
           initialTiles={screen.tiles}
-          detected={screen.detected}
+          mode={screen.mode}
           detail={screen.detail}
           onSolve={onSolve}
           onRetake={goHome}
@@ -67,7 +67,15 @@ export default function App() {
       );
       break;
     case 'results':
-      content = <ResultsScreen words={screen.words} onScanAnother={goHome} />;
+      content = (
+        <ResultsScreen
+          tiles={screen.tiles}
+          words={screen.words}
+          paths={screen.paths}
+          onEditBoard={() => setScreen({ name: 'edit', tiles: screen.tiles, mode: 'editing' })}
+          onScanAnother={goHome}
+        />
+      );
       break;
   }
 

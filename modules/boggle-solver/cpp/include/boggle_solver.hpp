@@ -27,6 +27,9 @@ struct SolveResult {
   bool ok = false;
   std::string error;               // set when ok == false
   std::vector<std::string> words;  // unique, lowercase, sorted A-Z
+  // paths[i]: tile indices (0-24, row * 5 + col) spelling words[i], in
+  // spelling order. One path per word (the first one found).
+  std::vector<std::vector<unsigned char>> paths;
   SolveStats stats;
 };
 

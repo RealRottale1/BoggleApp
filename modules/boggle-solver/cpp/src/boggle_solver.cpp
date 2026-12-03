@@ -126,20 +126,26 @@ struct QuickFilter {
   }
 };
 
+struct Found {
+  std::string word;
+  std::vector<unsigned char> path;
+};
+
 class Searcher {
  public:
-  Searcher(Trie& trie, const Board& board, std::vector<std::string>& out)
+  Searcher(Trie& trie, const Board& board, std::vector<Found>& out)
       : trie_(trie), board_(board), out_(out) {}
 
   void run() {
-    for (int t = 0; t < kTileCount; ++t) dfs(t, 0, 0, 0);
+    for (int t = 0; t < kTileCount; ++t) dfs(t, 0, 0, 0, 0);
   }
 
  private:
   // Step onto tile `t` from trie node `node`. The tile contributes all of its
   // letters; if any letter has no trie child the whole branch is pruned.
-  void dfs(int t, uint32_t node, uint32_t visited, int len) {
+  void dfs(int t, uint32_t node, uint32_t visited, int len, int depth) {
     const Tile& tile = board_.tiles[t];
+    path_[depth] = static_cast<unsigned char>(t);
     for (int i = 0; i < tile.len; ++i) {
       node = trie_.at(node).child[tile.letters[i]];
       if (node == 0) return;
@@ -148,19 +154,21 @@ class Searcher {
     Node& n = trie_.at(node);
     if (n.isWord && !n.found && len >= kMinWordLength) {
       n.found = 1;
-      out_.emplace_back(buf_, len);
+      out_.push_back({std::string(buf_, len),
+                      std::vector<unsigned char>(path_, path_ + depth + 1)});
     }
     visited |= 1u << t;
     for (int k = 0; k < board_.adjCount[t]; ++k) {
       int nb = board_.adj[t][k];
-      if (!(visited & (1u << nb))) dfs(nb, node, visited, len);
+      if (!(visited & (1u << nb))) dfs(nb, node, visited, len, depth + 1);
     }
   }
 
   Trie& trie_;
   const Board& board_;
-  std::vector<std::string>& out_;
+  std::vector<Found>& out_;
   char buf_[kMaxWordLength];
+  unsigned char path_[kTileCount];  // tiles of the current path, in order
 };
 
 bool isSpace(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
@@ -209,9 +217,17 @@ void solveParsed(const std::vector<std::string>& tileStrs, const char* dict,
 
   // Search every starting tile, then sort. Dedupe happens via Node::found.
   auto dfsStart = Clock::now();
-  Searcher searcher(trie, board, result.words);
+  std::vector<Found> found;
+  Searcher searcher(trie, board, found);
   searcher.run();
-  std::sort(result.words.begin(), result.words.end());
+  std::sort(found.begin(), found.end(),
+            [](const Found& a, const Found& b) { return a.word < b.word; });
+  result.words.reserve(found.size());
+  result.paths.reserve(found.size());
+  for (auto& f : found) {
+    result.words.push_back(std::move(f.word));
+    result.paths.push_back(std::move(f.path));
+  }
   result.stats.dfsMs = msSince(dfsStart);
   result.ok = true;
 }
