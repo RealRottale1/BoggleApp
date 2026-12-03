@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { BOARD_SIZE, displayTile } from '../board';
+import { DEFAULT_BOARD_SIZE, boardSizeOf, displayTile, isBlank } from '../board';
 
 type Props = {
   tiles: string[];
@@ -8,24 +8,35 @@ type Props = {
   path?: number[] | null;
 };
 
-/** Read-only 5x5 board. Highlighted tiles show their position in the word. */
+/** Read-only board (4x4, 5x5 or 6x6). Highlighted tiles show their position in the word. */
 export function BoardView({ tiles, path }: Props) {
+  const size = boardSizeOf(tiles) ?? DEFAULT_BOARD_SIZE;
   const order = new Map<number, number>();
   path?.forEach((tile, i) => order.set(tile, i + 1));
 
   return (
     <View style={styles.board} accessibilityLabel="Board">
-      {Array.from({ length: BOARD_SIZE }, (_, r) => (
+      {Array.from({ length: size }, (_, r) => (
         <View key={r} style={styles.row}>
-          {Array.from({ length: BOARD_SIZE }, (_, c) => {
-            const i = r * BOARD_SIZE + c;
+          {Array.from({ length: size }, (_, c) => {
+            const i = r * size + c;
             const step = order.get(i);
             const isFirst = step === 1;
             return (
               <View
                 key={i}
-                style={[styles.cell, step !== undefined && styles.on, isFirst && styles.first]}>
-                <Text style={[styles.letter, step !== undefined && styles.letterOn]}>
+                style={[
+                  styles.cell,
+                  isBlank(tiles[i]) && styles.blank,
+                  step !== undefined && styles.on,
+                  isFirst && styles.first,
+                ]}>
+                <Text
+                  style={[
+                    styles.letter,
+                    size === 6 && styles.letterSmall,
+                    step !== undefined && styles.letterOn,
+                  ]}>
                   {displayTile(tiles[i])}
                 </Text>
                 {step !== undefined && <Text style={styles.step}>{step}</Text>}
@@ -39,7 +50,7 @@ export function BoardView({ tiles, path }: Props) {
 }
 
 const styles = StyleSheet.create({
-  board: { gap: 4, width: '100%', maxWidth: 280, alignSelf: 'center' },
+  board: { gap: 4, width: '100%', maxWidth: 290, alignSelf: 'center' },
   row: { flexDirection: 'row', gap: 4 },
   cell: {
     flex: 1,
@@ -53,7 +64,9 @@ const styles = StyleSheet.create({
   },
   on: { backgroundColor: '#1f5fbf', borderColor: '#1f5fbf' },
   first: { backgroundColor: '#0d3c85', borderColor: '#f5a623', borderWidth: 3 },
+  blank: { backgroundColor: '#2b2f36', borderColor: '#2b2f36' },
   letter: { fontSize: 22, fontWeight: '600', color: '#222' },
+  letterSmall: { fontSize: 17 },
   letterOn: { color: '#fff' },
   step: {
     position: 'absolute',

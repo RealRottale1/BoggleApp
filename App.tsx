@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import BoggleSolver from './modules/boggle-solver/src/BoggleSolverModule';
-import { emptyTiles, tilesToBoardString } from './src/board';
+import { type BoardSize, DEFAULT_BOARD_SIZE, boardSizeOf, emptyTiles, tilesToBoardString } from './src/board';
 import { type EditMode, EditBoardScreen } from './src/screens/EditBoardScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { PreviewScreen } from './src/screens/PreviewScreen';
@@ -21,18 +21,21 @@ type Screen =
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'home' });
+  // Board size last solved, used for the empty grid when a scan fails.
+  const [lastSize, setLastSize] = useState<BoardSize>(DEFAULT_BOARD_SIZE);
   const goHome = () => setScreen({ name: 'home' });
 
   const onDetected = (result: DetectResult) =>
     setScreen(
       result.ok
         ? { name: 'edit', tiles: result.tiles, mode: 'detected' }
-        : { name: 'edit', tiles: emptyTiles(), mode: 'failed', detail: result.reason },
+        : { name: 'edit', tiles: emptyTiles(lastSize), mode: 'failed', detail: result.reason },
     );
 
   const onSolve = async (tiles: string[]): Promise<string | null> => {
     try {
       const result = await BoggleSolver.solve(tilesToBoardString(tiles));
+      setLastSize(boardSizeOf(tiles) ?? DEFAULT_BOARD_SIZE);
       setScreen({ name: 'results', tiles, words: result.words, paths: result.paths });
       return null;
     } catch (e) {

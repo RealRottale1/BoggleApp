@@ -26,4 +26,4 @@ export async function takePhoto(): Promise<PhotoResult> {
 }
 
 export const CAMERA_DENIED_MESSAGE =
-  'Camera access is turned off. Allow it in Settings › Big Boggle › Camera, then try again.';
+  'Camera access is turned off. Allow it in Settings › Boggle Solver › Camera, then try again.';

@@ -14,7 +14,7 @@ export type SolveStats = {
 export type SolveResult = {
   /** Unique lowercase words, sorted A-Z. */
   words: string[];
-  /** paths[i]: tile indices (0-24, row * 5 + col) spelling words[i], in spelling order. */
+  /** paths[i]: tile indices (row * size + col) spelling words[i], in spelling order. */
   paths: number[][];
   stats: SolveStats;
 };

@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "Big Boggle",
+    "name": "Boggle Solver",
     "slug": "big-boggle-solver",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/myIcon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
@@ -28,7 +28,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Big Boggle uses the camera to photograph your Boggle board.",
+          "cameraPermission": "Boggle Solver uses the camera to photograph your Boggle board.",
           "photosPermission": false,
           "microphonePermission": false
         }

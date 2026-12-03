@@ -25,7 +25,7 @@ export function HomeScreen({ onPhoto }: Props) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <Text style={styles.title}>Big Boggle Solver</Text>
+      <Text style={styles.title}>Ultimate Boggle Solver</Text>
       <View style={styles.center}>
         <AppButton title="Take Photo" onPress={onTakePhoto} disabled={busy} />
         {message && <Text style={styles.message}>{message}</Text>}

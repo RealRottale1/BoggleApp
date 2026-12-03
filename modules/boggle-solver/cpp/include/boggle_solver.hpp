@@ -1,6 +1,7 @@
-// Big Boggle (5x5) solver core. Plain, cross-platform C++17: no platform or
-// framework dependencies, so the same files build for the Mac CLI, iOS, and
-// (later) Android.
+// Boggle solver core for 4x4 (Boggle), 5x5 (Big Boggle) and 6x6 (Super Big
+// Boggle) boards. Plain, cross-platform C++17: no platform or framework
+// dependencies, so the same files build for the Mac CLI, iOS, and (later)
+// Android.
 #pragma once
 
 #include <cstddef>
@@ -9,9 +10,15 @@
 
 namespace boggle {
 
-constexpr int kBoardSize = 5;
-constexpr int kTileCount = kBoardSize * kBoardSize;
-constexpr int kMinWordLength = 4;  // counted in letters, not tiles
+constexpr int kMinBoardSize = 4;
+constexpr int kMaxBoardSize = 6;
+constexpr int kMaxTileCount = kMaxBoardSize * kMaxBoardSize;
+
+// Token for a dead space (blank die): it can't be used in any word.
+constexpr char kBlankToken = '#';
+
+// Minimum word length in letters (not tiles): 3 on 4x4, 4 on 5x5 and 6x6.
+int minWordLengthForSize(int boardSize);
 
 struct SolveStats {
   double loadMs = 0;        // reading the dictionary file
@@ -26,17 +33,19 @@ struct SolveStats {
 struct SolveResult {
   bool ok = false;
   std::string error;               // set when ok == false
+  int boardSize = 0;               // 4, 5 or 6
   std::vector<std::string> words;  // unique, lowercase, sorted A-Z
-  // paths[i]: tile indices (0-24, row * 5 + col) spelling words[i], in
+  // paths[i]: tile indices (row * size + col) spelling words[i], in
   // spelling order. One path per word (the first one found).
   std::vector<std::vector<unsigned char>> paths;
   SolveStats stats;
 };
 
-// Board string: exactly 25 whitespace-separated tokens, each [a-z]{1,2},
-// read left to right, top to bottom. On success fills `tiles`.
+// Board string: 16, 25 or 36 whitespace-separated tokens (4x4, 5x5, 6x6),
+// read left to right, top to bottom. Each token is 1-2 letters a-z, or "#"
+// for a dead space. On success fills `tiles` and `size`.
 bool parseBoard(const std::string& board, std::vector<std::string>& tiles,
-                std::string& error);
+                int& size, std::string& error);
 
 // Solve using the word list at `dictPath` (one word per line).
 SolveResult solve(const std::string& board, const std::string& dictPath);

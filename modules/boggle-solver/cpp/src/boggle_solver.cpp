@@ -16,7 +16,7 @@ double msSince(Clock::time_point start) {
 }
 
 // Longest possible word: every tile used, every tile two letters.
-constexpr int kMaxWordLength = kTileCount * 2;
+constexpr int kMaxWordLength = kMaxTileCount * 2;
 
 // Trie node. Children are 32-bit node indices; index 0 is the root, which is
 // never anyone's child, so 0 also means "no child".
@@ -70,28 +70,35 @@ class Trie {
 };
 
 struct Tile {
-  uint8_t len;
+  uint8_t len;         // 0 = dead space (blank die)
   uint8_t letters[2];  // 0..25
 };
 
 struct Board {
-  Tile tiles[kTileCount];
-  uint8_t adj[kTileCount][8];  // neighbour tile indices (8-way)
-  uint8_t adjCount[kTileCount];
+  int size;
+  int tileCount;
+  Tile tiles[kMaxTileCount];
+  uint8_t adj[kMaxTileCount][8];  // neighbour tile indices (8-way), blanks excluded
+  uint8_t adjCount[kMaxTileCount];
 
-  explicit Board(const std::vector<std::string>& tileStrs) {
-    for (int t = 0; t < kTileCount; ++t) {
-      tiles[t].len = static_cast<uint8_t>(tileStrs[t].size());
+  Board(const std::vector<std::string>& tileStrs, int n) : size(n), tileCount(n * n) {
+    for (int t = 0; t < tileCount; ++t) {
+      const std::string& s = tileStrs[t];
+      bool blank = s.size() == 1 && s[0] == kBlankToken;
+      tiles[t].len = blank ? 0 : static_cast<uint8_t>(s.size());
       for (int i = 0; i < tiles[t].len; ++i) {
-        tiles[t].letters[i] = static_cast<uint8_t>(tileStrs[t][i] - 'a');
+        tiles[t].letters[i] = static_cast<uint8_t>(s[i] - 'a');
       }
-      int r = t / kBoardSize, c = t % kBoardSize;
+    }
+    for (int t = 0; t < tileCount; ++t) {
+      int r = t / n, c = t % n;
       adjCount[t] = 0;
       for (int dr = -1; dr <= 1; ++dr) {
         for (int dc = -1; dc <= 1; ++dc) {
           int nr = r + dr, nc = c + dc;
-          if ((dr || dc) && nr >= 0 && nr < kBoardSize && nc >= 0 && nc < kBoardSize) {
-            adj[t][adjCount[t]++] = static_cast<uint8_t>(nr * kBoardSize + nc);
+          if ((dr || dc) && nr >= 0 && nr < n && nc >= 0 && nc < n &&
+              tiles[nr * n + nc].len > 0) {
+            adj[t][adjCount[t]++] = static_cast<uint8_t>(nr * n + nc);
           }
         }
       }
@@ -112,8 +119,9 @@ struct QuickFilter {
   uint32_t pairOk[26] = {};
 
   explicit QuickFilter(const Board& b) {
-    for (int t = 0; t < kTileCount; ++t) {
+    for (int t = 0; t < b.tileCount; ++t) {
       const Tile& tile = b.tiles[t];
+      if (tile.len == 0) continue;  // dead space
       uint8_t first = tile.letters[0], last = tile.letters[tile.len - 1];
       for (int i = 0; i < tile.len; ++i) letterMask |= 1u << tile.letters[i];
       startMask |= 1u << first;
@@ -133,17 +141,19 @@ struct Found {
 
 class Searcher {
  public:
-  Searcher(Trie& trie, const Board& board, std::vector<Found>& out)
-      : trie_(trie), board_(board), out_(out) {}
+  Searcher(Trie& trie, const Board& board, int minWordLength, std::vector<Found>& out)
+      : trie_(trie), board_(board), minLen_(minWordLength), out_(out) {}
 
   void run() {
-    for (int t = 0; t < kTileCount; ++t) dfs(t, 0, 0, 0, 0);
+    for (int t = 0; t < board_.tileCount; ++t) {
+      if (board_.tiles[t].len > 0) dfs(t, 0, 0, 0, 0);  // never start on a dead space
+    }
   }
 
  private:
   // Step onto tile `t` from trie node `node`. The tile contributes all of its
   // letters; if any letter has no trie child the whole branch is pruned.
-  void dfs(int t, uint32_t node, uint32_t visited, int len, int depth) {
+  void dfs(int t, uint32_t node, uint64_t visited, int len, int depth) {
     const Tile& tile = board_.tiles[t];
     path_[depth] = static_cast<unsigned char>(t);
     for (int i = 0; i < tile.len; ++i) {
@@ -152,31 +162,34 @@ class Searcher {
       buf_[len++] = static_cast<char>('a' + tile.letters[i]);
     }
     Node& n = trie_.at(node);
-    if (n.isWord && !n.found && len >= kMinWordLength) {
+    if (n.isWord && !n.found && len >= minLen_) {
       n.found = 1;
       out_.push_back({std::string(buf_, len),
                       std::vector<unsigned char>(path_, path_ + depth + 1)});
     }
-    visited |= 1u << t;
+    visited |= uint64_t{1} << t;
     for (int k = 0; k < board_.adjCount[t]; ++k) {
       int nb = board_.adj[t][k];
-      if (!(visited & (1u << nb))) dfs(nb, node, visited, len, depth + 1);
+      if (!(visited & (uint64_t{1} << nb))) dfs(nb, node, visited, len, depth + 1);
     }
   }
 
   Trie& trie_;
   const Board& board_;
+  int minLen_;
   std::vector<Found>& out_;
   char buf_[kMaxWordLength];
-  unsigned char path_[kTileCount];  // tiles of the current path, in order
+  unsigned char path_[kMaxTileCount];  // tiles of the current path, in order
 };
 
 bool isSpace(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
 
-void solveParsed(const std::vector<std::string>& tileStrs, const char* dict,
+void solveParsed(const std::vector<std::string>& tileStrs, int size, const char* dict,
                  size_t dictLen, SolveResult& result) {
-  Board board(tileStrs);
+  Board board(tileStrs, size);
   QuickFilter filter(board);
+  const int minLen = minWordLengthForSize(size);
+  result.boardSize = size;
 
   // Stream the dictionary once: lowercase, reject non a-z, reject < 4 letters,
   // apply the quick filter, insert survivors into the trie.
@@ -187,7 +200,7 @@ void solveParsed(const std::vector<std::string>& tileStrs, const char* dict,
   bool bad = false;
   size_t kept = 0;
   auto endWord = [&]() {
-    if (!bad && len >= kMinWordLength && ((filter.endMask >> word[len - 1]) & 1u)) {
+    if (!bad && len >= minLen && ((filter.endMask >> word[len - 1]) & 1u)) {
       trie.insert(word, len);
       ++kept;
     }
@@ -218,7 +231,7 @@ void solveParsed(const std::vector<std::string>& tileStrs, const char* dict,
   // Search every starting tile, then sort. Dedupe happens via Node::found.
   auto dfsStart = Clock::now();
   std::vector<Found> found;
-  Searcher searcher(trie, board, found);
+  Searcher searcher(trie, board, minLen, found);
   searcher.run();
   std::sort(found.begin(), found.end(),
             [](const Found& a, const Found& b) { return a.word < b.word; });
@@ -234,8 +247,10 @@ void solveParsed(const std::vector<std::string>& tileStrs, const char* dict,
 
 }  // namespace
 
+int minWordLengthForSize(int boardSize) { return boardSize <= 4 ? 3 : 4; }
+
 bool parseBoard(const std::string& board, std::vector<std::string>& tiles,
-                std::string& error) {
+                int& size, std::string& error) {
   tiles.clear();
   size_t i = 0, n = board.size();
   while (true) {
@@ -245,17 +260,25 @@ bool parseBoard(const std::string& board, std::vector<std::string>& tiles,
     while (i < n && !isSpace(board[i])) ++i;
     tiles.emplace_back(board, start, i - start);
   }
-  if (tiles.size() != static_cast<size_t>(kTileCount)) {
-    error = "Board must have 25 tiles, got " + std::to_string(tiles.size()) + ".";
+  size = 0;
+  for (int n = kMinBoardSize; n <= kMaxBoardSize; ++n) {
+    if (tiles.size() == static_cast<size_t>(n * n)) size = n;
+  }
+  if (size == 0) {
+    error = "Board must have 16, 25 or 36 tiles (4x4, 5x5 or 6x6), got " +
+            std::to_string(tiles.size()) + ".";
     return false;
   }
   for (size_t t = 0; t < tiles.size(); ++t) {
     const std::string& s = tiles[t];
-    bool valid = s.size() >= 1 && s.size() <= 2;
-    for (char c : s) valid = valid && c >= 'a' && c <= 'z';
+    bool blank = s.size() == 1 && s[0] == kBlankToken;
+    bool valid = blank || (s.size() >= 1 && s.size() <= 2);
+    if (!blank) {
+      for (char c : s) valid = valid && c >= 'a' && c <= 'z';
+    }
     if (!valid) {
       error = "Tile " + std::to_string(t + 1) + " (\"" + s +
-              "\") must be 1 or 2 lowercase letters a-z.";
+              "\") must be 1 or 2 lowercase letters a-z, or # for a dead space.";
       return false;
     }
   }
@@ -266,15 +289,17 @@ SolveResult solveWithDictionary(const std::string& board, const char* dict,
                                 size_t dictLen) {
   SolveResult result;
   std::vector<std::string> tiles;
-  if (!parseBoard(board, tiles, result.error)) return result;
-  solveParsed(tiles, dict, dictLen, result);
+  int size = 0;
+  if (!parseBoard(board, tiles, size, result.error)) return result;
+  solveParsed(tiles, size, dict, dictLen, result);
   return result;
 }
 
 SolveResult solve(const std::string& board, const std::string& dictPath) {
   SolveResult result;
   std::vector<std::string> tiles;
-  if (!parseBoard(board, tiles, result.error)) return result;  // fail fast
+  int size = 0;
+  if (!parseBoard(board, tiles, size, result.error)) return result;  // fail fast
 
   auto loadStart = Clock::now();
   std::FILE* f = std::fopen(dictPath.c_str(), "rb");
@@ -299,7 +324,7 @@ SolveResult solve(const std::string& board, const std::string& dictPath) {
     return result;
   }
 
-  solveParsed(tiles, data.data(), data.size(), result);
+  solveParsed(tiles, size, data.data(), data.size(), result);
   return result;
 }
 
