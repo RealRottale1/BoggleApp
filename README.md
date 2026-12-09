@@ -123,7 +123,7 @@ This builds a standalone Release version and installs it. If the phone says **Un
 
 - **No paired iPhone found:** unlock, re-plug with a data cable, and tap Trust.
 - **Signing fails:** check you're still signed in under Xcode › Settings › Accounts.
-- **Couldn't detect a valid board:** the reason is shown under the message. Long-press a tile to mark a dead space while typing the board in.
+- **Couldn't detect a valid board:** the reason is shown under the message. Hold a tile for 2 seconds to toggle a dead space while typing the board in.
 
 ## Layout
 

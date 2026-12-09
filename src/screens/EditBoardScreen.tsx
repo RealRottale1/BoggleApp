@@ -26,7 +26,7 @@ const MESSAGES: Record<EditMode, string> = {
   editing: 'Change any tiles, then tap Solve.',
 };
 
-const LONG_PRESS_MS = 450;
+const LONG_PRESS_MS = 2000;
 
 type Props = {
   initialTiles: string[];
@@ -150,7 +150,7 @@ export function EditBoardScreen({ initialTiles, mode, detail, onSolve, onRetake 
                       style={[styles.cell, styles.blank]}
                       onLongPress={() => toggleBlank(i)}
                       delayLongPress={LONG_PRESS_MS}
-                      accessibilityLabel={`${label}, dead space. Long-press to make it a letter.`}
+                      accessibilityLabel={`${label}, dead space. Hold for 2 seconds to make it a letter.`}
                     />
                   );
                 }
@@ -166,8 +166,9 @@ export function EditBoardScreen({ initialTiles, mode, detail, onSolve, onRetake 
                       cancelLongPress();
                       setTile(i, sanitizeTileInput(text));
                     }}
-                    onPressIn={() => startLongPress(i)}
-                    onPressOut={cancelLongPress}
+                    onTouchStart={() => startLongPress(i)}
+                    onTouchEnd={cancelLongPress}
+                    onTouchCancel={cancelLongPress}
                     contextMenuHidden
                     maxLength={2}
                     autoCapitalize="none"
@@ -188,7 +189,7 @@ export function EditBoardScreen({ initialTiles, mode, detail, onSolve, onRetake 
         </View>
 
         <Text style={styles.count}>
-          {filled}/{count} tiles filled · long-press a tile to mark a dead space
+          {filled}/{count} tiles filled · hold a tile for 2s to toggle a dead space
         </Text>
         {error && <Text style={styles.error}>{error}</Text>}
 
